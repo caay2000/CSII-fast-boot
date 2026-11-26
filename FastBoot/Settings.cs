@@ -26,9 +26,6 @@ namespace FastBoot
         [SettingsUIHideByCondition(typeof(FastBootSettings), nameof(IsNotFast))]
         public int FrameBudgetMs { get; set; } = DefaultFrameBudgetMs;
 
-        [SettingsUISection(Section, Loading)]
-        public string LastBoot => Mod.LastBoot;
-
         public bool IsNotFast() => Mode != LoadMode.Fast;
 
         public override void SetDefaults()

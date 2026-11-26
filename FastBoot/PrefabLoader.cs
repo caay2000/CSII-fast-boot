@@ -62,7 +62,8 @@ namespace FastBoot
                     }
                     catch (Exception e)
                     {
-                        timings.LoadFailed(Now(clock) - started);
+                        timings.LoadFailed(pack.Key, Now(clock) - started);
+                        GameLog?.Error(e);
                         Mod.Log.Warn($"Could not load {asset}: {e}");
                         continue;
                     }
@@ -80,8 +81,17 @@ namespace FastBoot
                         continue;
                     }
 
-                    AddAll(prefabSystem, batch, timings, clock);
-                    reportProgress(0.3f + (float)count / total * 0.69f);
+                    try
+                    {
+                        AddAll(prefabSystem, batch, timings, clock);
+                        reportProgress(0.3f + (float)count / total * 0.69f);
+                    }
+                    catch (Exception e)
+                    {
+                        GameLog?.Error(e);
+                        Mod.Log.Warn($"Could not add a batch of prefabs: {e}");
+                    }
+
                     if (count * ProgressSteps >= nextProgress * total)
                     {
                         Mod.Log.Info(string.Format(CultureInfo.InvariantCulture, "[progress] {0}% ({1}/{2} assets) at {3:F1} s",
@@ -103,6 +113,8 @@ namespace FastBoot
             }
         }
 
+        static ILog GameLog => GameLogField?.GetValue(null) as ILog;
+
         static double Now(Stopwatch clock) => clock.Elapsed.TotalMilliseconds;
 
         static void AddAll(PrefabSystem prefabSystem, List<PrefabBase> batch, LoadTimings timings, Stopwatch clock)
@@ -113,13 +125,18 @@ namespace FastBoot
             }
 
             double started = Now(clock);
-            foreach (PrefabBase prefab in batch)
+            try
             {
-                prefabSystem.AddPrefab(prefab);
+                foreach (PrefabBase prefab in batch)
+                {
+                    prefabSystem.AddPrefab(prefab);
+                }
             }
-
-            batch.Clear();
-            timings.Added(Now(clock) - started);
+            finally
+            {
+                batch.Clear();
+                timings.Added(Now(clock) - started);
+            }
         }
 
         static (string Key, string Name) PackOf(PrefabAsset asset)
@@ -137,15 +154,13 @@ namespace FastBoot
 
         static void Report(LoadTimings timings, LoadMode mode, double totalMs, bool perPack)
         {
-            string summary = timings.Summary(mode.ToString(), totalMs);
-            Mod.LastBoot = summary;
-            Mod.Log.Info(summary);
+            Mod.Log.Info(timings.Summary(mode.ToString(), totalMs));
             if (perPack)
             {
                 Mod.Log.Info(timings.TopPacks(SlowestPacks));
             }
 
-            (GameLogField?.GetValue(null) as ILog)?.InfoFormat("Loaded {1} prefabs in {0}s (Fast Boot, mode {2})", totalMs / 1000, timings.Assets, mode);
+            GameLog?.InfoFormat("Loaded {1} prefabs in {0}s (Fast Boot, mode {2})", totalMs / 1000, timings.Assets, mode);
         }
     }
 }

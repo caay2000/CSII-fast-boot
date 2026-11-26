@@ -62,11 +62,10 @@ namespace FastBoot.Core
             pack.Assets++;
         }
 
-        public void LoadFailed(double ms)
+        public void LoadFailed(string packKey, double ms)
         {
-            Assets++;
             Failed++;
-            LoadMs += ms;
+            Loaded(packKey, null, ms, false);
         }
 
         public void Added(double ms) => AddMs += ms;

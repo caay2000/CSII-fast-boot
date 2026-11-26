@@ -11,7 +11,7 @@ namespace FastBoot.Tests
             var t = new LoadTimings();
             t.Loaded("pdx:1", "A", 1000, true);
             t.Loaded("pdx:1", "A", 500, false);
-            t.LoadFailed(500);
+            t.LoadFailed("pdx:2", 500);
             t.Added(1000);
             t.Waited(4000, 80);
 
@@ -56,6 +56,18 @@ namespace FastBoot.Tests
             t.Loaded("pdx:3", "Named", 10, true);
 
             Assert.EndsWith("pdx:3 Named", t.TopPacks(1).Split('\n')[1]);
+        }
+
+        [Fact]
+        public void FailuresCountInTheirPack()
+        {
+            var t = new LoadTimings();
+            t.LoadFailed("pdx:4", 2000);
+            t.Loaded("pdx:5", "Other", 10, true);
+
+            Assert.Equal(1, t.Failed);
+            Assert.Equal(1, t.Prefabs);
+            Assert.Contains("1 assets  pdx:4", t.TopPacks(1).Split('\n')[1]);
         }
 
         [Fact]

@@ -17,8 +17,6 @@ namespace FastBoot
 
         public static FastBootSettings Settings { get; private set; }
 
-        public static string LastBoot { get; set; } = "Prefabs were not loaded by Fast Boot in this session.";
-
         public static string Version { get; } = typeof(Mod).Assembly.GetName().Version is System.Version v ? $"{v.Major}.{v.Minor}.{v.Build}" : "?";
 
         Harmony harmony;
