@@ -65,6 +65,7 @@ namespace FastBoot
             harmony = new Harmony(HarmonyId);
             harmony.Patch(original, prefix: new HarmonyMethod(typeof(LoadPrefabsPatch), nameof(LoadPrefabsPatch.Prefix)));
             Log.Info("GameManager.LoadPrefabs patched.");
+            BootTrace.Start(harmony);
         }
 
         public void OnDispose()

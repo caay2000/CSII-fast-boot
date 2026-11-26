@@ -43,6 +43,7 @@ namespace FastBoot
             int total = assets.Count;
             int count = 0;
             int nextProgress = 1;
+            BootTrace.Mark("loading prefabs");
             Mod.Log.Info(mode == LoadMode.Fast
                 ? $"Loading {total} prefab assets, mode {mode}, {frameBudgetMs} ms per frame."
                 : $"Loading {total} prefab assets, mode {mode}: the game's pace ({LoadPacer.GameBatchSize} prefabs, then {LoadPacer.GameWaitFrames} frames).");
@@ -155,6 +156,7 @@ namespace FastBoot
         static void Report(LoadTimings timings, LoadMode mode, double totalMs, bool perPack)
         {
             Mod.Log.Info(timings.Summary(mode.ToString(), totalMs));
+            BootTrace.Mark("prefabs loaded");
             if (perPack)
             {
                 Mod.Log.Info(timings.TopPacks(SlowestPacks));

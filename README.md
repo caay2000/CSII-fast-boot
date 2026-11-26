@@ -22,6 +22,13 @@ Options → Fast Boot → Mode. Changes take effect at the next start.
 The log is `Logs/FastBoot.log`. A `[progress]` line is written every 10%. The game's `SceneFlow.log` still gets its
 `Loaded N prefabs in X s` line, tagged with the mode.
 
+## Boot trace and disk report
+
+In Measure and Fast modes the log also says what happens between the prefab loading and the end of the boot
+(`[boot]` and `[frames]` lines), and after the boot a background thread writes a disk report of LocalLow: folder
+sizes, cached mods by playset status and old versions, and duplicated large files. Tables in `ModsData/FastBoot/`:
+`disk-folders.tsv`, `disk-mods.tsv` and `disk-duplicates.tsv`. It only reads; it never deletes anything.
+
 ## Build
 
 - Tests: `dotnet test FastBoot.Tests`
