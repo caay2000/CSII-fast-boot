@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+- `onWorldReady`: each handler is named by the type of its target (the actual game or mod system), not by the method's
+  declaring type: in 0.1.1 all 1543 handlers showed as `Game.GameSystemBase.WorldReady`, one of them taking 234 s.
+- Only handlers of 100 ms or more get their own line, plus one line with the count and total time of the rest; the
+  list at the start is grouped by assembly.
+
 ## 0.1.1
 - Boot trace (modes Measure and Fast): `[boot]` lines with time and frame for prefabs loaded, thumbnails,
   each `onWorldReady` handler with its mod and duration, achievements and the end of the boot; `[frames]` lines every

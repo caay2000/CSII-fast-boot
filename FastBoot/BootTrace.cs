@@ -12,6 +12,7 @@ namespace FastBoot
     public static class BootTrace
     {
         const float SampleAfterBootSeconds = 30;
+        const double SlowHandlerMs = 100;
 
         static readonly Stopwatch Clock = new Stopwatch();
         static readonly FieldInfo WorldReadyField = AccessTools.Field(typeof(GameManager), "onWorldReady");
@@ -74,10 +75,16 @@ namespace FastBoot
                     return;
                 }
 
-                Mod.Log.Info($"[boot] onWorldReady has {handlers.Count} handlers: {string.Join(", ", handlers.Select(NameOf))}");
+                var byAssembly = handlers
+                    .GroupBy(AssemblyOf)
+                    .OrderByDescending(group => group.Count())
+                    .Select(group => $"{group.Key} {group.Count()}");
+                Mod.Log.Info($"[boot] onWorldReady has {handlers.Count} handlers, by assembly: {string.Join(", ", byAssembly)}");
                 GameManager.EventCallback timed = () =>
                 {
                     Mark("onWorldReady started");
+                    int fast = 0;
+                    double fastMs = 0;
                     foreach (var handler in handlers)
                     {
                         var clock = Stopwatch.StartNew();
@@ -87,10 +94,20 @@ namespace FastBoot
                         }
                         finally
                         {
-                            Mod.Log.Info($"[boot]   {NameOf(handler)}: {clock.Elapsed.TotalMilliseconds:F0} ms");
+                            double ms = clock.Elapsed.TotalMilliseconds;
+                            if (ms >= SlowHandlerMs)
+                            {
+                                Mod.Log.Info($"[boot]   {NameOf(handler)}: {ms:F0} ms");
+                            }
+                            else
+                            {
+                                fast++;
+                                fastMs += ms;
+                            }
                         }
                     }
 
+                    Mod.Log.Info($"[boot]   the other {fast} handlers, under {SlowHandlerMs:F0} ms each: {fastMs:F0} ms in total");
                     Mark("onWorldReady done");
                 };
                 WorldReadyField.SetValue(game, timed);
@@ -103,9 +120,13 @@ namespace FastBoot
 
         static string NameOf(Delegate handler)
         {
-            var method = handler.Method;
-            return $"{method.DeclaringType?.FullName}.{method.Name} ({method.DeclaringType?.Assembly.GetName().Name})";
+            var type = OwnerOf(handler);
+            return $"{type?.FullName}.{handler.Method.Name} ({type?.Assembly.GetName().Name})";
         }
+
+        static string AssemblyOf(Delegate handler) => OwnerOf(handler)?.Assembly.GetName().Name ?? "unknown";
+
+        static Type OwnerOf(Delegate handler) => handler.Target?.GetType() ?? handler.Method.DeclaringType;
 
         static void WatchAchievements()
         {
