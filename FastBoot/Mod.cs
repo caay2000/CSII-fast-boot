@@ -66,6 +66,14 @@ namespace FastBoot
             harmony.Patch(original, prefix: new HarmonyMethod(typeof(LoadPrefabsPatch), nameof(LoadPrefabsPatch.Prefix)));
             Log.Info("GameManager.LoadPrefabs patched.");
             BootTrace.Start(harmony);
+            try
+            {
+                MenuTrace.Start(harmony);
+            }
+            catch (Exception e)
+            {
+                Log.Warn($"[menu] menu steps not measured: {e.Message}");
+            }
         }
 
         public void OnDispose()

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+- `[menu]` lines: time of each step of `MenuUISystem.OnWorldReady`, the handler that took 234–366 s at boot
+  (`MenuHelpers.UpdateMeta` for the maps and saves lists, with the item count, `GetAvailableCloudTargets`,
+  `GetAvailableMapFilters`, `UpdateOwnedPrerequisiteBinding`, `UpdateCanContinueBinding`). Only calls of 100 ms or more
+  are logged, with the boot phase they ran in.
+
 ## 0.1.2
 - `onWorldReady`: each handler is named by the type of its target (the actual game or mod system), not by the method's
   declaring type: in 0.1.1 all 1543 handlers showed as `Game.GameSystemBase.WorldReady`, one of them taking 234 s.
