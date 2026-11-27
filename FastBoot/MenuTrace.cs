@@ -1,8 +1,8 @@
 using System;
-using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Reflection;
-using Game.Assets;
 using Game.UI.Menu;
 using HarmonyLib;
 
@@ -11,19 +11,27 @@ namespace FastBoot
     public static class MenuTrace
     {
         const double SlowCallMs = 100;
+        const int SlowestSaves = 5;
+
+        static readonly Stopwatch SinceLastSave = new Stopwatch();
+        static readonly List<(string Save, double Ms)> Saves = new List<(string, double)>();
 
         public static void Start(Harmony harmony)
         {
-            var updateMeta = AccessTools.Method(typeof(MenuHelpers), nameof(MenuHelpers.UpdateMeta));
-            Patch(harmony, updateMeta?.MakeGenericMethod(typeof(MapInfo)), "MenuHelpers.UpdateMeta<MapInfo> (maps list)");
-            Patch(harmony, updateMeta?.MakeGenericMethod(typeof(SaveInfo)), "MenuHelpers.UpdateMeta<SaveInfo> (saves list)");
-            Patch(harmony, AccessTools.Method(typeof(MenuHelpers), nameof(MenuHelpers.GetAvailableCloudTargets)), "MenuHelpers.GetAvailableCloudTargets");
-            Patch(harmony, AccessTools.Method(typeof(MenuUISystem), "GetAvailableMapFilters"), "MenuUISystem.GetAvailableMapFilters");
-            Patch(harmony, AccessTools.Method(AccessTools.TypeByName("Game.UI.AppBindings"), "UpdateOwnedPrerequisiteBinding"), "AppBindings.UpdateOwnedPrerequisiteBinding");
-            Patch(harmony, AccessTools.Method(AccessTools.TypeByName("Game.UI.AppBindings"), "UpdateCanContinueBinding"), "AppBindings.UpdateCanContinueBinding");
+            var appBindings = AccessTools.TypeByName("Game.UI.AppBindings");
+            Timed(harmony, AccessTools.Method(typeof(MenuUISystem), "UpdateMaps", Type.EmptyTypes), "MenuUISystem.UpdateMaps (maps list)");
+            Timed(harmony, AccessTools.Method(typeof(MenuUISystem), "UpdateSaves", Type.EmptyTypes), "MenuUISystem.UpdateSaves (saves list)", nameof(BeforeSaves), nameof(AfterSaves));
+            Timed(harmony, AccessTools.Method(typeof(MenuUISystem), "GetAvailableMapFilters"), "MenuUISystem.GetAvailableMapFilters");
+            Timed(harmony, AccessTools.Method(typeof(MenuHelpers), nameof(MenuHelpers.GetAvailableCloudTargets)), "MenuHelpers.GetAvailableCloudTargets");
+            Timed(harmony, AccessTools.Method(appBindings, "UpdateOwnedPrerequisiteBinding"), "AppBindings.UpdateOwnedPrerequisiteBinding");
+            Timed(harmony, AccessTools.Method(appBindings, "UpdateCanContinueBinding"), "AppBindings.UpdateCanContinueBinding");
+            Patch(harmony, AccessTools.Method(typeof(MenuUISystem), "FilterSaves"), "MenuUISystem.FilterSaves", new HarmonyMethod(typeof(MenuTrace), nameof(OnSave)), null);
         }
 
-        static void Patch(Harmony harmony, MethodInfo method, string name)
+        static void Timed(Harmony harmony, MethodInfo method, string name, string before = nameof(Before), string after = nameof(After)) =>
+            Patch(harmony, method, name, new HarmonyMethod(typeof(MenuTrace), before), new HarmonyMethod(typeof(MenuTrace), after));
+
+        static void Patch(Harmony harmony, MethodInfo method, string name, HarmonyMethod prefix, HarmonyMethod postfix)
         {
             if (method == null)
             {
@@ -31,9 +39,15 @@ namespace FastBoot
                 return;
             }
 
+            if (method.IsGenericMethod || method.DeclaringType?.IsGenericType == true)
+            {
+                Mod.Log.Warn($"[menu] {name} is generic: it is not measured, patching shared generic code mixes its instantiations.");
+                return;
+            }
+
             try
             {
-                harmony.Patch(method, prefix: new HarmonyMethod(typeof(MenuTrace), nameof(Before)), postfix: new HarmonyMethod(typeof(MenuTrace), nameof(After)));
+                harmony.Patch(method, prefix: prefix, postfix: postfix);
             }
             catch (Exception e)
             {
@@ -43,32 +57,48 @@ namespace FastBoot
 
         static void Before(out Stopwatch __state) => __state = Stopwatch.StartNew();
 
-        static void After(MethodBase __originalMethod, object[] __args, Stopwatch __state)
+        static void After(MethodBase __originalMethod, Stopwatch __state)
         {
+            double ms = __state.Elapsed.TotalMilliseconds;
+            if (ms >= SlowCallMs)
+            {
+                Mod.Log.Info($"[menu] {Describe(__originalMethod)}: {ms:F0} ms, during '{BootTrace.Phase}'");
+            }
+        }
+
+        static void BeforeSaves(out Stopwatch __state)
+        {
+            Saves.Clear();
+            SinceLastSave.Restart();
+            __state = Stopwatch.StartNew();
+        }
+
+        static void AfterSaves(MethodBase __originalMethod, Stopwatch __state)
+        {
+            double tail = SinceLastSave.Elapsed.TotalMilliseconds;
+            SinceLastSave.Reset();
             double ms = __state.Elapsed.TotalMilliseconds;
             if (ms < SlowCallMs)
             {
                 return;
             }
 
-            Mod.Log.Info($"[menu] {Describe(__originalMethod)}: {ms:F0} ms{Items(__args)}, during '{BootTrace.Phase}'");
+            var slowest = Saves.OrderByDescending(s => s.Ms).Take(SlowestSaves).Select(s => $"{s.Save} {s.Ms:F0} ms");
+            Mod.Log.Info($"[menu] {Describe(__originalMethod)}: {ms:F0} ms for {Saves.Count} saves, {tail:F0} ms after the last one, during '{BootTrace.Phase}'. "
+                + $"Time to reach each save, slowest first: {string.Join("; ", slowest)}");
         }
 
-        static string Describe(MethodBase method)
+        static void OnSave(object metadata)
         {
-            string generic = method.IsGenericMethod ? $"<{string.Join(", ", Array.ConvertAll(method.GetGenericArguments(), t => t.Name))}>" : string.Empty;
-            return $"{method.DeclaringType?.Name}.{method.Name}{generic}";
-        }
-
-        static string Items(object[] args)
-        {
-            if (args == null || args.Length == 0 || args[0] == null)
+            if (!SinceLastSave.IsRunning)
             {
-                return string.Empty;
+                return;
             }
 
-            var value = args[0].GetType().GetProperty("value")?.GetValue(args[0]) as ICollection;
-            return value == null ? string.Empty : $", {value.Count} items";
+            Saves.Add((metadata?.ToString() ?? "null", SinceLastSave.Elapsed.TotalMilliseconds));
+            SinceLastSave.Restart();
         }
+
+        static string Describe(MethodBase method) => $"{method.DeclaringType?.Name}.{method.Name}";
     }
 }

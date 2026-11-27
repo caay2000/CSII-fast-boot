@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4
+- Fix: 0.1.3 patched the generic `MenuHelpers.UpdateMeta` for maps and for saves. Both instantiations share one body,
+  so Harmony mixed them: the saves list could fail to fill (`ArrayTypeMismatchException` in Player.log) and the timing
+  was attributed to the wrong list. Generic methods are no longer patched.
+- `[menu]` lines now time `MenuUISystem.UpdateMaps` and `UpdateSaves`, and for the saves list the time it took to reach
+  each save (through `FilterSaves`), with the five slowest.
+
 ## 0.1.3
 - `[menu]` lines: time of each step of `MenuUISystem.OnWorldReady`, the handler that took 234–366 s at boot
   (`MenuHelpers.UpdateMeta` for the maps and saves lists, with the item count, `GetAvailableCloudTargets`,
