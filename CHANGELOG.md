@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.5
+- Time per pack in every mode (it was Measure only): loading and, new, adding each prefab to the game, so the
+  slowest-packs list ranks by both. `ModsData/FastBoot/prefab-packs.tsv` has one row per pack (`pdx:<id>`, `local:<name>`
+  or `game`, the same ids Asset Usage uses) with assets, prefabs, `load_ms`, `add_ms` and `total_ms`.
+- `disk-mods.tsv` gets `dlls` and `dll_bytes` per cached mod, to estimate what each enabled mod adds to the phases a
+  mod cannot time (Preload Mods and the registration of mods run before any mod loads).
+
 ## 0.1.4
 - Fix: 0.1.3 patched the generic `MenuHelpers.UpdateMeta` for maps and for saves. Both instantiations share one body,
   so Harmony mixed them: the saves list could fail to fill (`ArrayTypeMismatchException` in Player.log) and the timing

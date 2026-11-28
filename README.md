@@ -27,7 +27,10 @@ The log is `Logs/FastBoot.log`. A `[progress]` line is written every 10%. The ga
 In Measure and Fast modes the log also says what happens between the prefab loading and the end of the boot
 (`[boot]` and `[frames]` lines), and after the boot a background thread writes a disk report of LocalLow: folder
 sizes, cached mods by playset status and old versions, and duplicated large files. Tables in `ModsData/FastBoot/`:
-`disk-folders.tsv`, `disk-mods.tsv` and `disk-duplicates.tsv`. It only reads; it never deletes anything.
+`disk-folders.tsv`, `disk-mods.tsv` (with DLL counts) and `disk-duplicates.tsv`. It only reads; it never deletes anything.
+
+Every mode also writes `ModsData/FastBoot/prefab-packs.tsv`: for each pack, the time to load its prefabs and to add
+them to the game. Pack ids (`pdx:<id>`, `local:<name>`, `game`) are the ones Asset Usage uses.
 
 ## Build
 

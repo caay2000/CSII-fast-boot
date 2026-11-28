@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -12,6 +13,7 @@ using FastBoot.Core;
 using Game.Prefabs;
 using Game.SceneFlow;
 using HarmonyLib;
+using UnityEngine;
 
 namespace FastBoot
 {
@@ -36,8 +38,8 @@ namespace FastBoot
             var reportProgress = (Action<float>)Delegate.CreateDelegate(typeof(Action<float>), game, ReportProgressMethod);
             var pacer = LoadPacer.For(mode, frameBudgetMs);
             var timings = new LoadTimings();
-            bool perPack = mode == LoadMode.Measure;
             var batch = new List<PrefabBase>(LoadPacer.GameBatchSize);
+            var batchPacks = new List<string>(LoadPacer.GameBatchSize);
             var clock = Stopwatch.StartNew();
             List<PrefabAsset> assets = assetDatabase.GetAssets(default(SearchFilter<PrefabAsset>)).ToList();
             int total = assets.Count;
@@ -54,7 +56,7 @@ namespace FastBoot
                 {
                     token.ThrowIfCancellationRequested();
                     count++;
-                    var pack = perPack ? PackOf(asset) : default;
+                    var pack = PackOf(asset);
                     double started = Now(clock);
                     PrefabBase prefab;
                     try
@@ -76,6 +78,7 @@ namespace FastBoot
                     }
 
                     batch.Add(prefab);
+                    batchPacks.Add(pack.Key);
                     int frames = pacer.FramesAfterPrefab(Now(clock));
                     if (frames == 0)
                     {
@@ -84,7 +87,7 @@ namespace FastBoot
 
                     try
                     {
-                        AddAll(prefabSystem, batch, timings, clock);
+                        AddAll(prefabSystem, batch, batchPacks, timings, clock);
                         reportProgress(0.3f + (float)count / total * 0.69f);
                     }
                     catch (Exception e)
@@ -106,11 +109,27 @@ namespace FastBoot
                     pacer.Resumed(Now(clock));
                 }
 
-                AddAll(prefabSystem, batch, timings, clock);
+                AddAll(prefabSystem, batch, batchPacks, timings, clock);
             }
             finally
             {
-                Report(timings, mode, Now(clock), perPack);
+                Report(timings, mode, Now(clock));
+            }
+        }
+
+        static void WritePacks(LoadTimings timings)
+        {
+            try
+            {
+                string dir = Path.Combine(Application.persistentDataPath, "ModsData", nameof(FastBoot));
+                Directory.CreateDirectory(dir);
+                string path = Path.Combine(dir, "prefab-packs.tsv");
+                File.WriteAllLines(path, new[] { LoadTimings.PacksHeader }.Concat(timings.PackRows()));
+                Mod.Log.Info($"Time per pack written to {path}.");
+            }
+            catch (Exception e)
+            {
+                Mod.Log.Warn($"Could not write the time per pack: {e.Message}");
             }
         }
 
@@ -118,25 +137,34 @@ namespace FastBoot
 
         static double Now(Stopwatch clock) => clock.Elapsed.TotalMilliseconds;
 
-        static void AddAll(PrefabSystem prefabSystem, List<PrefabBase> batch, LoadTimings timings, Stopwatch clock)
+        static void AddAll(PrefabSystem prefabSystem, List<PrefabBase> batch, List<string> packs, LoadTimings timings, Stopwatch clock)
         {
             if (batch.Count == 0)
             {
                 return;
             }
 
+            int added = 0;
             double started = Now(clock);
             try
             {
-                foreach (PrefabBase prefab in batch)
+                for (; added < batch.Count; added++)
                 {
-                    prefabSystem.AddPrefab(prefab);
+                    prefabSystem.AddPrefab(batch[added]);
+                    double now = Now(clock);
+                    timings.Added(packs[added], now - started);
+                    started = now;
                 }
             }
             finally
             {
+                if (added < batch.Count)
+                {
+                    timings.Added(packs[added], Now(clock) - started);
+                }
+
                 batch.Clear();
-                timings.Added(Now(clock) - started);
+                packs.Clear();
             }
         }
 
@@ -153,14 +181,12 @@ namespace FastBoot
             }
         }
 
-        static void Report(LoadTimings timings, LoadMode mode, double totalMs, bool perPack)
+        static void Report(LoadTimings timings, LoadMode mode, double totalMs)
         {
             Mod.Log.Info(timings.Summary(mode.ToString(), totalMs));
             BootTrace.Mark("prefabs loaded");
-            if (perPack)
-            {
-                Mod.Log.Info(timings.TopPacks(SlowestPacks));
-            }
+            Mod.Log.Info(timings.TopPacks(SlowestPacks));
+            WritePacks(timings);
 
             GameLog?.InfoFormat("Loaded {1} prefabs in {0}s (Fast Boot, mode {2})", totalMs / 1000, timings.Assets, mode);
         }

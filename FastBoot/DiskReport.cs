@@ -36,6 +36,8 @@ namespace FastBoot
         {
             public long Bytes;
             public int Files;
+            public long DllBytes;
+            public int Dlls;
         }
 
         sealed class Scan
@@ -117,6 +119,11 @@ namespace FastBoot
 
                 totals.Bytes += file.Length;
                 totals.Files++;
+                if (file.Extension.Equals(".dll", StringComparison.OrdinalIgnoreCase))
+                {
+                    totals.DllBytes += file.Length;
+                    totals.Dlls++;
+                }
             }
 
             if (file.Length >= DuplicateMinBytes && (relative.StartsWith(PdxMods + "/") || relative.StartsWith("ModsData/") || relative.StartsWith(".packages/") || relative.StartsWith("Mods/")))
@@ -156,8 +163,9 @@ namespace FastBoot
                 .Where(f => f.Key.StartsWith(PdxMods + "/") && f.Key.Count(c => c == '/') == 3)
                 .Select(f => (Folder: f.Key.Substring(PdxMods.Length + 1), f.Value.Bytes, f.Value.Files));
             var mods = ModCache.Classify(folders, ReadPlaysets(Path.Combine(root, ".cache", "Mods", "playset_config.json"), log));
-            Write(Path.Combine(outDir, "disk-mods.tsv"), "folder\tid\tversion\tbytes\tfiles\tstatus\tstale",
-                mods.OrderByDescending(m => m.Bytes).Select(m => $"{m.Folder}\t{m.Id}\t{m.Version}\t{m.Bytes}\t{m.Files}\t{m.Status}\t{m.Stale}"));
+            Totals Dlls(CachedMod m) => scan.Folders.TryGetValue(PdxMods + "/" + m.Folder, out var t) ? t : new Totals();
+            Write(Path.Combine(outDir, "disk-mods.tsv"), "folder\tid\tversion\tbytes\tfiles\tstatus\tstale\tdlls\tdll_bytes",
+                mods.OrderByDescending(m => m.Bytes).Select(m => $"{m.Folder}\t{m.Id}\t{m.Version}\t{m.Bytes}\t{m.Files}\t{m.Status}\t{m.Stale}\t{Dlls(m).Dlls}\t{Dlls(m).DllBytes}"));
             log.Add("[disk] mod cache (.cache/Mods/pdx_mods):");
             log.AddRange(ModCache.Summary(mods));
         }
