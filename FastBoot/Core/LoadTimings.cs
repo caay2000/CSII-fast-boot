@@ -11,9 +11,7 @@ namespace FastBoot.Core
         {
             public string Name;
             public double LoadMs;
-            public double AddMs;
             public int Assets;
-            public int Prefabs;
         }
 
         readonly Dictionary<string, Pack> packs = new Dictionary<string, Pack>();
@@ -45,25 +43,9 @@ namespace FastBoot.Core
                 Prefabs++;
             }
 
-            var pack = PackOf(packKey, packName);
-            if (pack == null)
-            {
-                return;
-            }
-
-            pack.LoadMs += ms;
-            pack.Assets++;
-            if (isPrefab)
-            {
-                pack.Prefabs++;
-            }
-        }
-
-        Pack PackOf(string packKey, string packName)
-        {
             if (packKey == null)
             {
-                return null;
+                return;
             }
 
             if (!packs.TryGetValue(packKey, out var pack))
@@ -76,7 +58,8 @@ namespace FastBoot.Core
                 pack.Name = packName;
             }
 
-            return pack;
+            pack.LoadMs += ms;
+            pack.Assets++;
         }
 
         public void LoadFailed(string packKey, double ms)
@@ -85,15 +68,7 @@ namespace FastBoot.Core
             Loaded(packKey, null, ms, false);
         }
 
-        public void Added(string packKey, double ms)
-        {
-            AddMs += ms;
-            var pack = PackOf(packKey, null);
-            if (pack != null)
-            {
-                pack.AddMs += ms;
-            }
-        }
+        public void Added(double ms) => AddMs += ms;
 
         public void Waited(double ms, int frames)
         {
@@ -116,33 +91,15 @@ namespace FastBoot.Core
         {
             var c = CultureInfo.InvariantCulture;
             var sb = new StringBuilder();
-            sb.Append(string.Format(c, "Slowest packs to load and add ({0} packs):", packs.Count));
-            foreach (var entry in Ranked().Take(count))
+            sb.Append(string.Format(c, "Slowest packs to load ({0} packs, loading time only):", packs.Count));
+            foreach (var entry in packs.OrderByDescending(p => p.Value.LoadMs).ThenBy(p => p.Key).Take(count))
             {
-                sb.Append('\n').Append(string.Format(c, "  {0,8:F1} s  (load {1:F1} s, add {2:F1} s)  {3,6} assets  {4}{5}",
-                    (entry.Value.LoadMs + entry.Value.AddMs) / 1000, entry.Value.LoadMs / 1000, entry.Value.AddMs / 1000, entry.Value.Assets, entry.Key,
+                sb.Append('\n').Append(string.Format(c, "  {0,8:F1} s  {1,6} assets  {2}{3}",
+                    entry.Value.LoadMs / 1000, entry.Value.Assets, entry.Key,
                     string.IsNullOrEmpty(entry.Value.Name) ? string.Empty : " " + entry.Value.Name));
             }
 
             return sb.ToString();
         }
-
-        IEnumerable<KeyValuePair<string, Pack>> Ranked() =>
-            packs.OrderByDescending(p => p.Value.LoadMs + p.Value.AddMs).ThenBy(p => p.Key, System.StringComparer.Ordinal);
-
-        public const string PacksHeader = "pack\tname\tassets\tprefabs\tload_ms\tadd_ms\ttotal_ms";
-
-        public IEnumerable<string> PackRows()
-        {
-            var c = CultureInfo.InvariantCulture;
-            foreach (var entry in Ranked())
-            {
-                var p = entry.Value;
-                yield return string.Format(c, "{0}\t{1}\t{2}\t{3}\t{4:F0}\t{5:F0}\t{6:F0}",
-                    entry.Key, Clean(p.Name), p.Assets, p.Prefabs, p.LoadMs, p.AddMs, p.LoadMs + p.AddMs);
-            }
-        }
-
-        static string Clean(string text) => (text ?? string.Empty).Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
     }
 }

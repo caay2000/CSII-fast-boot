@@ -29,9 +29,6 @@ In Measure and Fast modes the log also says what happens between the prefab load
 sizes, cached mods by playset status and old versions, and duplicated large files. Tables in `ModsData/FastBoot/`:
 `disk-folders.tsv`, `disk-mods.tsv` (with DLL counts) and `disk-duplicates.tsv`. It only reads; it never deletes anything.
 
-Every mode also writes `ModsData/FastBoot/prefab-packs.tsv`: for each pack, the time to load its prefabs and to add
-them to the game. Pack ids (`pdx:<id>`, `local:<name>`, `game`) are the ones Asset Usage uses.
-
 ## Build
 
 - Tests: `dotnet test FastBoot.Tests`

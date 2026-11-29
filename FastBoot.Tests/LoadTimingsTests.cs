@@ -12,7 +12,7 @@ namespace FastBoot.Tests
             t.Loaded("pdx:1", "A", 1000, true);
             t.Loaded("pdx:1", "A", 500, false);
             t.LoadFailed("pdx:2", 500);
-            t.Added("pdx:1", 1000);
+            t.Added(1000);
             t.Waited(4000, 80);
 
             string summary = t.Summary("Measure", 10000);
@@ -42,41 +42,10 @@ namespace FastBoot.Tests
             var lines = t.TopPacks(2).Split('\n');
 
             Assert.Equal(3, lines.Length);
-            Assert.Contains("(3 packs)", lines[0]);
+            Assert.Contains("(3 packs, loading time only)", lines[0]);
             Assert.Contains("4.0 s", lines[1]);
             Assert.Contains("2 assets  pdx:2 Slow pack", lines[1]);
             Assert.EndsWith("game", lines[2]);
-        }
-
-        [Fact]
-        public void AddTimeCountsInThePackAndRanksIt()
-        {
-            var t = new LoadTimings();
-            t.Loaded("pdx:1", "Loads fast", 100, true);
-            t.Loaded("pdx:2", "Adds slow", 100, true);
-            t.Added("pdx:1", 200);
-            t.Added("pdx:2", 5000);
-
-            var lines = t.TopPacks(2).Split('\n');
-
-            Assert.Contains("5.1 s  (load 0.1 s, add 5.0 s)", lines[1]);
-            Assert.EndsWith("pdx:2 Adds slow", lines[1]);
-            Assert.Equal(5200, t.AddMs);
-        }
-
-        [Fact]
-        public void PackRowsListEveryPackSlowestFirstWithCleanNames()
-        {
-            var t = new LoadTimings();
-            t.Loaded("pdx:1", "Quick", 10, true);
-            t.Loaded("pdx:2", "Tab\there\nnewline", 300, true);
-            t.Loaded("pdx:2", null, 200, false);
-            t.Added("pdx:2", 50);
-
-            var rows = new System.Collections.Generic.List<string>(t.PackRows());
-
-            Assert.Equal("pack\tname\tassets\tprefabs\tload_ms\tadd_ms\ttotal_ms", LoadTimings.PacksHeader);
-            Assert.Equal(new[] { "pdx:2\tTab here newline\t2\t1\t500\t50\t550", "pdx:1\tQuick\t1\t1\t10\t0\t10" }, rows);
         }
 
         [Fact]
