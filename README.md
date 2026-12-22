@@ -34,3 +34,7 @@ sizes, cached mods by playset status and old versions, and duplicated large file
 - Tests: `dotnet test FastBoot.Tests`
 - Deploy (game closed): `dotnet build FastBoot -c Release -p:Deploy=true` copies `FastBoot.dll` and `0Harmony.dll`
   (Lib.Harmony 2.2.2, the version 43 installed mods ship) to `Mods/fast-boot`.
+
+## License
+
+MIT License.
