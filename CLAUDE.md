@@ -1,6 +1,6 @@
 # Fast Boot
 
-Repo local, sin remoto. Uso en `README.md`, historial en `CHANGELOG.md`.
+Repo público `caay2000/CSII-fast-boot`. Uso en `README.md`, historial en `CHANGELOG.md`.
 
 ## Qué se ha hecho y por qué
 
@@ -14,4 +14,4 @@ Repo local, sin remoto. Uso en `README.md`, historial en `CHANGELOG.md`.
 
 ## Estado
 
-- Interno, sin publicar.
+- Mod interno, sin publicar en Paradox Mods.
